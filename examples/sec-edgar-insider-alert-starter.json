@@ -1,11 +1,11 @@
 {
-  "name": "SEC EDGAR 8-K, 10-K & Form 4 Insider Trades Executive Monitor & Digest (Vesper Labs)",
+  "name": "SEC EDGAR Form 4 Insider Trades, 8-K Risk & XBRL Financial Monitor (Vesper Labs)",
   "nodes": [
     {
       "parameters": {
-        "content": "## Real-Time SEC EDGAR Filings, Form 4 Insider Trades & XBRL Digest\n**What this template automates:**\n1. Polls official US SEC EDGAR filings (`10-K`, `10-Q`, `8-K`, `Form 4`) and audited XBRL financials via `vesper26/sec-edgar-filings-mcp-server`.\n2. Deduplicates accession numbers across runs so you only alert on **newly filed** disclosures.\n3. Routes **Material Events / Insider Trades (`8-K` & `Form 4`)** immediately to Slack while archiving all `10-K`/`10-Q`/financial snapshots to Google Sheets.\n\n**1-Minute Setup:**\n1. Create an **HTTP Header Auth** credential (`Name`: `Authorization`, `Value`: `Bearer <YOUR_APIFY_API_TOKEN>`) on node `2`.\n2. Edit `1. Workflow Config` with your ticker watchlist (`NVDA`, `MSFT`, `AAPL`, `CIEN`).",
-        "height": 380,
-        "width": 540,
+        "content": "## Real-Time SEC EDGAR Filings, Form 4 Insider Parser & XBRL Financial Monitor\n**What this template automates:**\n1. Polls official US SEC EDGAR filings (`10-K`, `10-Q`, `8-K`, `Form 4`) + audited XBRL financials via `vesper26/sec-edgar-filings-mcp-server`.\n2. Deduplicates accession numbers across runs and computes live financial ratios (**Net Margin %**, **Operating Margin %**, **R&D Intensity %**, **Debt-to-Assets %**).\n3. **3-way branch enrichment:**\n   - **Form 4:** Fetches official SEC XML to parse insider name, title, Buy/Sell code, shares, and USD trade value.\n   - **8-K:** Fetches filing text to detect material SEC Item codes (`1.01`, `2.02`, `4.02`, `5.02`, etc.) and extract an executive excerpt.\n   - **10-K / 10-Q:** Scores balance-sheet strength, cash coverage, and R&D investment flags.\n4. Archives **every** normalized filing to Google Sheets in parallel while routing **High-Priority alerts (Score >= threshold)** immediately to Slack and bundling routine filings into a **Slack + Gmail Executive Digest**.\n\n**2-Minute Setup:**\n1. Create an **HTTP Header Auth** credential (`Name`: `Authorization`, `Value`: `Bearer <YOUR_APIFY_API_TOKEN>`) on node `2`.\n2. Edit `1. Workflow Config` with your ticker watchlist, SEC `User-Agent` contact email, Slack channels, and digest email.\n3. Connect **Slack**, **Google Sheets** (`SecFilings` tab), and **Gmail** credentials.",
+        "height": 460,
+        "width": 560,
         "color": 4
       },
       "id": "s3-01-setup",
@@ -13,15 +13,15 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        60,
-        -240
+        40,
+        -280
       ]
     },
     {
       "parameters": {
-        "content": "### Stage 1: SEC EDGAR Poll & Accession Deduplication\nQueries `data.sec.gov` + XBRL `CompanyFacts` and suppresses previously seen accession numbers.",
-        "height": 140,
-        "width": 680,
+        "content": "### Stage 1: SEC EDGAR Poll, Deduplication & XBRL Ratios\nQueries `vesper26/sec-edgar-filings-mcp-server` for your ticker watchlist, alerts an admin channel on API errors, deduplicates seen `accessionNumber`s via workflow static data, and calculates audited XBRL margins & leverage ratios.",
+        "height": 180,
+        "width": 740,
         "color": 5
       },
       "id": "s3-02-stage1",
@@ -30,23 +30,55 @@
       "typeVersion": 1,
       "position": [
         640,
-        -100
+        -120
       ]
     },
     {
       "parameters": {
-        "content": "### Stage 2: XBRL Formatting, Priority Routing & Archive\nFormats USD billions/millions, routes urgent `Form 4` & `8-K` alerts to Slack, and logs every filing to Google Sheets.",
-        "height": 140,
-        "width": 760,
-        "color": 3
+        "content": "### Stage 2: 3-Way Filing Classification & Live SEC Document Enrichment\nRoutes each new filing by type: fetches & parses **Form 4 XML** (insider role + USD trade value), extracts **8-K Item codes & risk flags**, or generates a **10-K/10-Q balance-sheet scorecard**, then merges all enriched filings into one stream.",
+        "height": 180,
+        "width": 1000,
+        "color": 6
       },
       "id": "s3-03-stage2",
       "name": "Sticky Note - Stage 2",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1360,
-        -100
+        1420,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Stage 3A: System-of-Record Archive (Google Sheets)\nRuns in parallel so every new filing is normalized to a clean schema and upserted to Google Sheets (`SecFilings` tab) keyed by `accessionNumber`.",
+        "height": 160,
+        "width": 580,
+        "color": 7
+      },
+      "id": "s3-04-stage3a",
+      "name": "Sticky Note - Stage 3A Archive",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2480,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Stage 3B: Materiality Triage -> Instant Slack Alert vs. Executive Digest\nFilings scoring `>= minUrgencyScore` (large insider buys/sells, major 8-K events, balance-sheet warnings) trigger an immediate Slack alert. Routine filings roll up into a single formatted Slack + Gmail executive research digest.",
+        "height": 160,
+        "width": 940,
+        "color": 3
+      },
+      "id": "s3-05-stage3b",
+      "name": "Sticky Note - Stage 3B Delivery",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2480,
+        360
       ]
     },
     {
@@ -65,8 +97,8 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        120,
-        240
+        100,
+        260
       ]
     },
     {
@@ -76,8 +108,8 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        120,
-        420
+        100,
+        440
       ]
     },
     {
@@ -91,9 +123,45 @@
               "type": "string"
             },
             {
-              "id": "cfg-slack",
-              "name": "slackChannel",
+              "id": "cfg-forms",
+              "name": "formsFilterCsv",
+              "value": "10-K,10-Q,8-K,4",
+              "type": "string"
+            },
+            {
+              "id": "cfg-max-filings",
+              "name": "maxFilingsPerCompany",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "cfg-urgency-score",
+              "name": "minUrgencyScore",
+              "value": 70,
+              "type": "number"
+            },
+            {
+              "id": "cfg-slack-urgent",
+              "name": "slackUrgentChannel",
               "value": "#sec-filings-alerts",
+              "type": "string"
+            },
+            {
+              "id": "cfg-slack-digest",
+              "name": "slackDigestChannel",
+              "value": "#equity-research-digest",
+              "type": "string"
+            },
+            {
+              "id": "cfg-digest-email",
+              "name": "digestRecipientEmail",
+              "value": "research@example.com",
+              "type": "string"
+            },
+            {
+              "id": "cfg-sec-ua",
+              "name": "secUserAgent",
+              "value": "EquityResearchMonitor/1.0 (research@example.com)",
               "type": "string"
             }
           ]
@@ -101,12 +169,12 @@
         "options": {}
       },
       "id": "n3-03-config",
-      "name": "1. Workflow Config (Watchlist)",
+      "name": "1. Workflow Config (Watchlist & Thresholds)",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        380,
-        320
+        360,
+        340
       ]
     },
     {
@@ -117,7 +185,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ tickers: $json.tickersCsv.split(',').map(s => s.trim()).filter(Boolean), formsFilter: ['10-K', '10-Q', '8-K', '4'], includeFinancials: true, maxFilingsPerCompany: 5 }) }}",
+        "jsonBody": "={{ JSON.stringify({ tickers: $json.tickersCsv.split(',').map(s => s.trim().toUpperCase()).filter(Boolean), formsFilter: $json.formsFilterCsv.split(',').map(s => s.trim().toUpperCase()).filter(Boolean), includeFinancials: true, maxFilingsPerCompany: $json.maxFilingsPerCompany }) }}",
         "options": {
           "timeout": 120000
         }
@@ -128,7 +196,7 @@
       "typeVersion": 4.2,
       "position": [
         660,
-        320
+        340
       ],
       "onError": "continueErrorOutput"
     },
@@ -137,10 +205,10 @@
         "select": "channel",
         "channelId": {
           "__rl": true,
-          "value": "={{ $('1. Workflow Config (Watchlist)').item.json.slackChannel }}",
+          "value": "={{ $('1. Workflow Config (Watchlist & Thresholds)').first().json.slackUrgentChannel }}",
           "mode": "name"
         },
-        "text": "=:warning: *SEC EDGAR Monitor Error* — Check your Apify credential. Error: {{ $json.message || 'Request failed' }}",
+        "text": "=:warning: *SEC EDGAR Monitor Error* — Verify your Apify `HTTP Header Auth` credential on node `2. Fetch SEC Filings & XBRL`.\n*Watchlist:* `{{ $('1. Workflow Config (Watchlist & Thresholds)').first().json.tickersCsv }}`\n*Error:* {{ $json.message || 'Request failed' }}",
         "otherOptions": {}
       },
       "id": "n3-05-errslack",
@@ -148,21 +216,21 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        920,
-        560
+        940,
+        580
       ]
     },
     {
       "parameters": {
-        "jsCode": "// Deduplicate SEC accession numbers & format XBRL numbers cleanly\nconst staticData = $getWorkflowStaticData('global');\nstaticData.seenAccessions = staticData.seenAccessions || [];\nconst seen = new Set(staticData.seenAccessions);\n\nconst fmtUsd = (n) => {\n  if (typeof n !== 'number') return 'N/A';\n  if (Math.abs(n) >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';\n  if (Math.abs(n) >= 1e6) return '$' + (n / 1e6).toFixed(1) + 'M';\n  return '$' + n.toLocaleString();\n};\n\nconst out = [];\nconst newlySeen = [];\nfor (const item of $input.all()) {\n  const f = item.json;\n  const key = f.accessionNumber || `${f.ticker}-${f.form}-${f.filingDate}`;\n  if (seen.has(key)) continue;\n  newlySeen.push(key);\n  const fin = f.xbrlFinancialSnapshot || {};\n  out.push({\n    json: {\n      accessionNumber: key,\n      ticker: f.ticker,\n      companyName: f.companyName,\n      form: f.form,\n      filingDate: f.filingDate,\n      filingUrl: f.filingUrl,\n      latestRevenue: fmtUsd(fin.revenueUsd),\n      latestNetIncome: fmtUsd(fin.netIncomeUsd),\n      latestCash: fmtUsd(fin.cashUsd),\n      isMaterialOrInsider: ['4', '8-K'].includes(String(f.form).toUpperCase()),\n      alertHeadline: `[${f.ticker}] New SEC Form ${f.form} (${f.filingDate}) — Rev: ${fmtUsd(fin.revenueUsd)}, Cash: ${fmtUsd(fin.cashUsd)}`\n    }\n  });\n}\n\nstaticData.seenAccessions = [...staticData.seenAccessions, ...newlySeen].slice(-1000);\nreturn out;"
+        "jsCode": "// Deduplicate SEC accession numbers & compute audited XBRL financial health ratios\nconst staticData = $getWorkflowStaticData('global');\nstaticData.seenAccessions = staticData.seenAccessions || [];\nconst seen = new Set(staticData.seenAccessions);\n\nconst fmtUsd = (n) => {\n  if (typeof n !== 'number' || Number.isNaN(n)) return 'N/A';\n  const sign = n < 0 ? '-' : '';\n  const abs = Math.abs(n);\n  if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;\n  if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(1)}M`;\n  return `${sign}$${abs.toLocaleString()}`;\n};\n\nconst pct = (num, den) => {\n  if (typeof num !== 'number' || typeof den !== 'number' || den === 0) return null;\n  return Number(((num / den) * 100).toFixed(1));\n};\n\nconst out = [];\nconst newlySeen = [];\n\nfor (const item of $input.all()) {\n  const f = item.json;\n  if (!f || !f.ticker || !f.form) continue;\n  const key = f.accessionNumber || `${f.ticker}-${f.form}-${f.filingDate}`;\n  if (seen.has(key)) continue;\n  newlySeen.push(key);\n\n  const formUpper = String(f.form).toUpperCase();\n  let filingCategory = 'PERIODIC_REPORT';\n  let baseScore = 45;\n  if (formUpper === '4' || formUpper === '4/A') {\n    filingCategory = 'INSIDER_TRADE';\n    baseScore = 65;\n  } else if (formUpper === '8-K' || formUpper === '8-K/A') {\n    filingCategory = 'MATERIAL_EVENT';\n    baseScore = 60;\n  } else if (formUpper === '10-K' || formUpper === '10-K/A') {\n    filingCategory = 'ANNUAL_REPORT';\n    baseScore = 60;\n  } else if (formUpper === '10-Q' || formUpper === '10-Q/A') {\n    filingCategory = 'QUARTERLY_REPORT';\n    baseScore = 50;\n  }\n\n  const fin = f.xbrlFinancialSnapshot || {};\n  const netMarginPct = pct(fin.netIncomeUsd, fin.revenueUsd);\n  const operatingMarginPct = pct(fin.operatingIncomeUsd, fin.revenueUsd);\n  const rdIntensityPct = pct(fin.rdExpenseUsd, fin.revenueUsd);\n  const debtToAssetPct = pct(fin.totalLiabilitiesUsd, fin.totalAssetsUsd);\n  const cashCoverageRatio = (typeof fin.cashUsd === 'number' && typeof fin.totalLiabilitiesUsd === 'number' && fin.totalLiabilitiesUsd > 0)\n    ? Number((fin.cashUsd / fin.totalLiabilitiesUsd).toFixed(2))\n    : null;\n\n  out.push({\n    json: {\n      accessionNumber: key,\n      ticker: String(f.ticker).toUpperCase(),\n      companyName: f.companyName || f.ticker,\n      cik: f.cik || '',\n      exchange: Array.isArray(f.exchanges) ? (f.exchanges[0] || '') : '',\n      sicDescription: f.sicDescription || 'N/A',\n      form: formUpper,\n      filingCategory,\n      filingDate: f.filingDate || '',\n      reportDate: f.reportDate || '',\n      primaryDocDescription: f.primaryDocDescription || '',\n      filingUrl: f.filingUrl || '',\n      latestRevenue: fmtUsd(fin.revenueUsd),\n      latestNetIncome: fmtUsd(fin.netIncomeUsd),\n      latestOperatingIncome: fmtUsd(fin.operatingIncomeUsd),\n      latestCash: fmtUsd(fin.cashUsd),\n      latestTotalAssets: fmtUsd(fin.totalAssetsUsd),\n      latestTotalLiabilities: fmtUsd(fin.totalLiabilitiesUsd),\n      latestRdExpense: fmtUsd(fin.rdExpenseUsd),\n      netMarginPct: netMarginPct !== null ? `${netMarginPct}%` : 'N/A',\n      operatingMarginPct: operatingMarginPct !== null ? `${operatingMarginPct}%` : 'N/A',\n      rdIntensityPct: rdIntensityPct !== null ? `${rdIntensityPct}%` : 'N/A',\n      debtToAssetPct: debtToAssetPct !== null ? `${debtToAssetPct}%` : 'N/A',\n      cashCoverageRatio,\n      rawFinancials: fin,\n      materialityScore: baseScore\n    }\n  });\n}\n\nstaticData.seenAccessions = [...staticData.seenAccessions, ...newlySeen].slice(-1000);\nreturn out;"
       },
       "id": "n3-06-format",
-      "name": "3. Deduplicate & Format XBRL Cards",
+      "name": "3. Deduplicate & Compute XBRL Ratios",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        920,
-        240
+        940,
+        260
       ]
     },
     {
@@ -190,12 +258,12 @@
         "options": {}
       },
       "id": "n3-07-if-new",
-      "name": "4. New SEC Filing Found?",
+      "name": "4. New SEC Filings Found?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1180,
-        240
+        1200,
+        260
       ]
     },
     {
@@ -205,61 +273,306 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        1180,
-        480
+        1200,
+        520
       ]
     },
     {
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "strict",
-            "version": 2
-          },
-          "conditions": [
+        "rules": {
+          "values": [
             {
-              "id": "cond-sec-urgent",
-              "leftValue": "={{ $json.isMaterialOrInsider }}",
-              "rightValue": true,
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "rule-form4",
+                    "leftValue": "={{ $json.filingCategory }}",
+                    "rightValue": "INSIDER_TRADE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Form 4 (Insider)"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "rule-8k",
+                    "leftValue": "={{ $json.filingCategory }}",
+                    "rightValue": "MATERIAL_EVENT",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "8-K (Material Event)"
             }
-          ],
-          "combinator": "and"
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "10-K / 10-Q (Financials)"
+        }
+      },
+      "id": "n3-09-switch",
+      "name": "5. Route by Filing Type",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1460,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.filingUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "={{ $('1. Workflow Config (Watchlist & Thresholds)').first().json.secUserAgent }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/xml, text/xml, text/html, */*"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "rawFilingText"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "n3-10a-fetch-f4",
+      "name": "6a. Fetch Form 4 XML Filing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1720,
+        100
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Parse official SEC Form 4 XML for insider identity, role, Buy/Sell code, and USD trade value\nconst base = $('3. Deduplicate & Compute XBRL Ratios').item?.json || $json;\nconst raw = String($json.rawFilingText || $json.data || '');\n\nconst tagVal = (xml, tag) => {\n  const m = xml.match(new RegExp(`<${tag}[^>]*>([\\\\s\\\\S]*?)</${tag}>`, 'i'));\n  return m ? m[1].replace(/<[^>]+>/g, '').trim() : '';\n};\n\nconst insiderName = tagVal(raw, 'rptOwnerName') || 'Reporting Insider';\nconst officerTitle = tagVal(raw, 'officerTitle');\nconst isDirector = ['1', 'true'].includes(tagVal(raw, 'isDirector').toLowerCase());\nconst isOfficer = ['1', 'true'].includes(tagVal(raw, 'isOfficer').toLowerCase());\nconst insiderRole = officerTitle || (isOfficer ? 'Executive Officer' : (isDirector ? 'Board Director' : '10% Owner / Insider'));\n\nconst txCode = tagVal(raw, 'transactionCode').toUpperCase() || 'N/A';\nconst acqDisp = tagVal(raw, 'transactionAcquiredDisposedCode').toUpperCase();\nconst shares = parseFloat(tagVal(raw, 'transactionShares')) || 0;\nconst price = parseFloat(tagVal(raw, 'transactionPricePerShare')) || 0;\nconst estTradeUsd = Math.round(shares * price);\n\nconst txLabels = {\n  P: 'Open-Market Purchase',\n  S: 'Open-Market Sale',\n  A: 'Grant / Award',\n  M: 'Option Exercise',\n  F: 'Tax Withholding',\n  G: 'Bona Fide Gift'\n};\nconst txDirection = txLabels[txCode] || (acqDisp === 'A' ? 'Acquisition' : acqDisp === 'D' ? 'Disposition' : 'Insider Transaction');\n\nlet score = base.materialityScore || 65;\nconst flags = [];\nif (txCode === 'P') { score += 25; flags.push('Open-Market Insider Buy'); }\nelse if (txCode === 'S') { score += 10; flags.push('Open-Market Insider Sale'); }\nif (/CEO|CFO|Chief|President|Chairman/i.test(insiderRole)) { score += 10; flags.push('C-Suite / Board Executive'); }\nif (estTradeUsd >= 1000000) { score += 15; flags.push('>= $1M Trade'); }\nelse if (estTradeUsd >= 250000) { score += 8; flags.push('>= $250k Trade'); }\n\nconst fmtTrade = estTradeUsd > 0 ? `$${estTradeUsd.toLocaleString()}` : (shares > 0 ? `${shares.toLocaleString()} shares` : 'See SEC filing');\nconst signalSummary = `${insiderName} (${insiderRole}) — ${txDirection} (${txCode}): ${fmtTrade}`;\n\nreturn {\n  json: {\n    ...base,\n    materialityScore: Math.min(100, score),\n    signalSummary,\n    signalFlags: flags.join(', ') || 'Form 4 Disclosure',\n    insiderName,\n    insiderRole,\n    transactionCode: txCode,\n    estimatedTradeUsd: estTradeUsd,\n    enrichedDetails: `Insider: ${insiderName} (${insiderRole}) | Action: ${txDirection} (${txCode}) | Volume: ${shares.toLocaleString()} sh @ $${price || 0} (~${fmtTrade})`,\n    alertHeadline: `[${base.ticker}] Form 4 Insider ${txCode === 'P' ? 'BUY' : txCode === 'S' ? 'SALE' : 'Filing'}: ${insiderName} (${fmtTrade})`\n  }\n};"
+      },
+      "id": "n3-11a-parse-f4",
+      "name": "7a. Parse Insider Name, Role & Trade Value",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.filingUrl }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "={{ $('1. Workflow Config (Watchlist & Thresholds)').first().json.secUserAgent }}"
+            },
+            {
+              "name": "Accept",
+              "value": "text/html, text/plain, */*"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "rawFilingText"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "n3-10b-fetch-8k",
+      "name": "6b. Fetch 8-K Filing Excerpt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1720,
+        280
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Detect official SEC 8-K Item numbers, risk severity, and extract a clean executive excerpt\nconst base = $('3. Deduplicate & Compute XBRL Ratios').item?.json || $json;\nconst raw = String($json.rawFilingText || $json.data || '');\n\nconst plainText = raw\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/&nbsp;/gi, ' ')\n  .replace(/&amp;/gi, '&')\n  .replace(/\\s+/g, ' ')\n  .trim();\n\nconst itemCatalog = {\n  '1.01': { label: 'Material Definitive Agreement', boost: 15 },\n  '1.02': { label: 'Termination of Material Agreement', boost: 20 },\n  '1.03': { label: 'Bankruptcy or Receivership', boost: 35 },\n  '1.05': { label: 'Material Cybersecurity Incident', boost: 30 },\n  '2.01': { label: 'Acquisition / Disposition of Assets', boost: 20 },\n  '2.02': { label: 'Results of Operations / Earnings', boost: 20 },\n  '2.05': { label: 'Restructuring / Exit Costs', boost: 22 },\n  '4.01': { label: 'Auditor Change', boost: 25 },\n  '4.02': { label: 'Non-Reliance on Prior Financials', boost: 35 },\n  '5.02': { label: 'Executive / Board Departure or Appointment', boost: 22 },\n  '7.01': { label: 'Regulation FD Disclosure', boost: 10 },\n  '8.01': { label: 'Other Material Events', boost: 10 }\n};\n\nconst foundCodes = [...new Set((plainText.match(/Item\\s+\\d\\.\\d{2}/gi) || []).map(s => s.replace(/Item\\s+/i, '')))];\nlet score = base.materialityScore || 60;\nconst matchedLabels = [];\nfor (const code of foundCodes) {\n  if (itemCatalog[code]) {\n    score += itemCatalog[code].boost;\n    matchedLabels.push(`Item ${code} (${itemCatalog[code].label})`);\n  } else {\n    matchedLabels.push(`Item ${code}`);\n  }\n}\n\nconst itemIdx = plainText.search(/Item\\s+\\d\\.\\d{2}/i);\nconst excerptSource = itemIdx >= 0 ? plainText.slice(itemIdx, itemIdx + 320) : plainText.slice(0, 320);\nconst cleanExcerpt = excerptSource ? `${excerptSource}...` : 'Open official SEC 8-K link for full filing text.';\nconst signalSummary = matchedLabels.length > 0 ? matchedLabels.join(' | ') : (base.primaryDocDescription || 'Current Report (Form 8-K)');\n\nreturn {\n  json: {\n    ...base,\n    materialityScore: Math.min(100, score),\n    signalSummary,\n    signalFlags: foundCodes.map(c => `Item ${c}`).join(', ') || '8-K Event',\n    eightKItems: foundCodes.join(', '),\n    enrichedDetails: `${signalSummary} — ${cleanExcerpt}`,\n    alertHeadline: `[${base.ticker}] Form 8-K Material Event: ${signalSummary}`\n  }\n};"
+      },
+      "id": "n3-11b-parse-8k",
+      "name": "7b. Extract 8-K Item Codes & Event Risk",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Evaluate 10-K / 10-Q audited XBRL balance-sheet health, margins & R&D intensity\nconst base = $json;\nconst fin = base.rawFinancials || {};\nlet score = base.materialityScore || 50;\nconst flags = [];\n\nconst netMargin = parseFloat(base.netMarginPct);\nconst opMargin = parseFloat(base.operatingMarginPct);\nconst rdPct = parseFloat(base.rdIntensityPct);\nconst debtPct = parseFloat(base.debtToAssetPct);\n\nif (base.form === '10-K') {\n  score += 15;\n  flags.push('Annual 10-K Audited Report');\n}\nif (!Number.isNaN(netMargin)) {\n  if (netMargin >= 25) { score += 10; flags.push(`High Net Margin (${netMargin}%)`); }\n  else if (netMargin < 0) { score += 15; flags.push(`Net Loss Alert (${netMargin}%)`); }\n}\nif (!Number.isNaN(rdPct) && rdPct >= 15) {\n  score += 5;\n  flags.push(`High R&D Spend (${rdPct}% of Rev)`);\n}\nif (!Number.isNaN(debtPct) && debtPct >= 75) {\n  score += 15;\n  flags.push(`Elevated Leverage (${debtPct}% Debt/Assets)`);\n}\nif (typeof base.cashCoverageRatio === 'number' && base.cashCoverageRatio >= 1.0) {\n  flags.push(`Net Cash Fortress (${base.cashCoverageRatio}x Liabilities)`);\n}\n\nconst signalSummary = flags.length > 0 ? flags.join(' | ') : `${base.form} Periodic Financial Report`;\nconst enrichedDetails = `Rev ${base.latestRevenue} | OpMargin ${base.operatingMarginPct} | NetMargin ${base.netMarginPct} | R&D ${base.rdIntensityPct} | Cash ${base.latestCash} | Debt/Assets ${base.debtToAssetPct}`;\n\nreturn {\n  json: {\n    ...base,\n    materialityScore: Math.min(100, score),\n    signalSummary,\n    signalFlags: flags.join(', ') || base.form,\n    enrichedDetails,\n    alertHeadline: `[${base.ticker}] Form ${base.form} Financial Scorecard (${base.filingDate}) — Rev ${base.latestRevenue}, Net Margin ${base.netMarginPct}`\n  }\n};"
+      },
+      "id": "n3-10c-score-10k",
+      "name": "6c. Score Balance-Sheet & Financial Health",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1850,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "numberInputs": 3
+      },
+      "id": "n3-12-merge",
+      "name": "8. Merge Enriched Filings",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2240,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "col-acc",
+              "name": "accessionNumber",
+              "value": "={{ $json.accessionNumber }}",
+              "type": "string"
+            },
+            {
+              "id": "col-ticker",
+              "name": "ticker",
+              "value": "={{ $json.ticker }}",
+              "type": "string"
+            },
+            {
+              "id": "col-company",
+              "name": "companyName",
+              "value": "={{ $json.companyName }}",
+              "type": "string"
+            },
+            {
+              "id": "col-form",
+              "name": "form",
+              "value": "={{ $json.form }}",
+              "type": "string"
+            },
+            {
+              "id": "col-cat",
+              "name": "filingCategory",
+              "value": "={{ $json.filingCategory }}",
+              "type": "string"
+            },
+            {
+              "id": "col-date",
+              "name": "filingDate",
+              "value": "={{ $json.filingDate }}",
+              "type": "string"
+            },
+            {
+              "id": "col-score",
+              "name": "materialityScore",
+              "value": "={{ $json.materialityScore }}",
+              "type": "number"
+            },
+            {
+              "id": "col-summary",
+              "name": "signalSummary",
+              "value": "={{ $json.signalSummary }}",
+              "type": "string"
+            },
+            {
+              "id": "col-rev",
+              "name": "latestRevenue",
+              "value": "={{ $json.latestRevenue }}",
+              "type": "string"
+            },
+            {
+              "id": "col-nm",
+              "name": "netMarginPct",
+              "value": "={{ $json.netMarginPct }}",
+              "type": "string"
+            },
+            {
+              "id": "col-opm",
+              "name": "operatingMarginPct",
+              "value": "={{ $json.operatingMarginPct }}",
+              "type": "string"
+            },
+            {
+              "id": "col-cash",
+              "name": "latestCash",
+              "value": "={{ $json.latestCash }}",
+              "type": "string"
+            },
+            {
+              "id": "col-debt",
+              "name": "debtToAssetPct",
+              "value": "={{ $json.debtToAssetPct }}",
+              "type": "string"
+            },
+            {
+              "id": "col-url",
+              "name": "filingUrl",
+              "value": "={{ $json.filingUrl }}",
+              "type": "string"
+            }
+          ]
         },
         "options": {}
       },
-      "id": "n3-09-priority",
-      "name": "5. Form 4 Insider or 8-K Event?",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2.2,
+      "id": "n3-13a-normrow",
+      "name": "9a. Normalize Archive Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
       "position": [
-        1440,
-        240
-      ]
-    },
-    {
-      "parameters": {
-        "select": "channel",
-        "channelId": {
-          "__rl": true,
-          "value": "={{ $('1. Workflow Config (Watchlist)').item.json.slackChannel }}",
-          "mode": "name"
-        },
-        "text": "=:chart_with_upwards_trend: *{{ $json.alertHeadline }}*\n*Company:* {{ $json.companyName }} | *Form:* `{{ $json.form }}` | *Date:* {{ $json.filingDate }}\n*XBRL Snapshot:* Rev `{{ $json.latestRevenue }}` | Net Inc `{{ $json.latestNetIncome }}` | Cash `{{ $json.latestCash }}`\n<{{ $json.filingUrl }}|Read Official SEC Filing>",
-        "otherOptions": {}
-      },
-      "id": "n3-10-slack",
-      "name": "6a. Send Urgent Filing Alert (Slack)",
-      "type": "n8n-nodes-base.slack",
-      "typeVersion": 2.2,
-      "position": [
-        1700,
+        2540,
         120
       ]
     },
@@ -284,13 +597,116 @@
         },
         "options": {}
       },
-      "id": "n3-11-sheets",
-      "name": "6b. Archive Filing to Google Sheets",
+      "id": "n3-14a-sheets",
+      "name": "10a. Upsert Filing to Google Sheets",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1960,
-        280
+        2820,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-sec-urgent",
+              "leftValue": "={{ $json.materialityScore }}",
+              "rightValue": "={{ $('1. Workflow Config (Watchlist & Thresholds)').first().json.minUrgencyScore }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "n3-13b-priority",
+      "name": "9b. High-Priority Alert? (Score >= Threshold)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2540,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('1. Workflow Config (Watchlist & Thresholds)').first().json.slackUrgentChannel }}",
+          "mode": "name"
+        },
+        "text": "=:rotating_light: *{{ $json.alertHeadline }}* (Score `{{ $json.materialityScore }}/100`)\n*Company:* {{ $json.companyName }} (`{{ $json.ticker }}`) | *Form:* `{{ $json.form }}` | *Filed:* {{ $json.filingDate }}\n*Signal:* {{ $json.signalSummary }}\n*XBRL Ratios:* Rev `{{ $json.latestRevenue }}` | Net Margin `{{ $json.netMarginPct }}` | Cash `{{ $json.latestCash }}` | Debt/Assets `{{ $json.debtToAssetPct }}`\n> {{ $json.enrichedDetails }}\n<{{ $json.filingUrl }}|Read Official SEC Filing>",
+        "otherOptions": {}
+      },
+      "id": "n3-14b-slack",
+      "name": "10b. Send Urgent Filing Alert (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2820,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Roll up all standard-priority filings into a single Slack + HTML Gmail Executive Research Digest\nconst items = $input.all().map(i => i.json).filter(Boolean);\nif (items.length === 0) return [];\n\nconst dateStr = new Date().toISOString().slice(0, 10);\nconst tickers = [...new Set(items.map(i => i.ticker))].join(', ');\n\nconst slackLines = items.map(f =>\n  `• *[${f.ticker}] Form ${f.form}* (${f.filingDate}) — ${f.signalSummary} | Rev \\`${f.latestRevenue}\\` | Margin \\`${f.netMarginPct}\\` | <${f.filingUrl}|SEC Filing>`\n);\n\nconst slackDigestText = `:newspaper: *SEC EDGAR Research Digest (${dateStr}) — ${items.length} Filing(s)*\\n*Tickers:* ${tickers}\\n${slackLines.join('\\n')}`;\n\nconst htmlRows = items.map(f => `\n  <tr>\n    <td style=\"padding:8px;border:1px solid #ddd;\"><strong>${f.ticker}</strong><br/><span style=\"color:#666;font-size:12px;\">${f.companyName}</span></td>\n    <td style=\"padding:8px;border:1px solid #ddd;\">${f.form}</td>\n    <td style=\"padding:8px;border:1px solid #ddd;\">${f.filingDate}</td>\n    <td style=\"padding:8px;border:1px solid #ddd;\">${f.signalSummary}</td>\n    <td style=\"padding:8px;border:1px solid #ddd;\">Rev ${f.latestRevenue}<br/>Margin ${f.netMarginPct} | Cash ${f.latestCash}</td>\n    <td style=\"padding:8px;border:1px solid #ddd;\"><a href=\"${f.filingUrl}\">View Filing</a></td>\n  </tr>`).join('');\n\nconst emailHtml = `\n  <div style=\"font-family:Arial,sans-serif;color:#1f2937;\">\n    <h2>SEC EDGAR Watchlist Digest (${dateStr})</h2>\n    <p><strong>${items.length}</strong> new standard-priority disclosure(s) across <strong>${tickers}</strong>:</p>\n    <table style=\"border-collapse:collapse;width:100%;font-size:13px;\">\n      <thead>\n        <tr style=\"background:#f3f4f6;text-align:left;\">\n          <th style=\"padding:8px;border:1px solid #ddd;\">Company</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">Form</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">Filed</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">Signal Summary</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">XBRL Snapshot</th>\n          <th style=\"padding:8px;border:1px solid #ddd;\">Link</th>\n        </tr>\n      </thead>\n      <tbody>${htmlRows}\n      </tbody>\n    </table>\n    <p style=\"font-size:11px;color:#6b7280;margin-top:16px;\">Informational research only (not investment advice). Source: Official US SEC EDGAR via Vesper Labs.</p>\n  </div>`;\n\nreturn [{\n  json: {\n    digestDate: dateStr,\n    filingCount: items.length,\n    tickers,\n    slackDigestText,\n    emailSubject: `SEC EDGAR Watchlist Digest (${dateStr}) — ${items.length} New Filing(s): ${tickers}`,\n    emailHtml\n  }\n}];"
+      },
+      "id": "n3-14c-digest",
+      "name": "10c. Build Executive Watchlist Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2820,
+        780
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('1. Workflow Config (Watchlist & Thresholds)').first().json.slackDigestChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slackDigestText }}",
+        "otherOptions": {}
+      },
+      "id": "n3-15a-slack-digest",
+      "name": "11a. Post Research Digest (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        3120,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('1. Workflow Config (Watchlist & Thresholds)').first().json.digestRecipientEmail }}",
+        "subject": "={{ $json.emailSubject }}",
+        "emailType": "html",
+        "message": "={{ $json.emailHtml }}",
+        "options": {}
+      },
+      "id": "n3-15b-gmail-digest",
+      "name": "11b. Send Executive Digest (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3120,
+        880
       ]
     }
   ],
@@ -299,7 +715,7 @@
       "main": [
         [
           {
-            "node": "1. Workflow Config (Watchlist)",
+            "node": "1. Workflow Config (Watchlist & Thresholds)",
             "type": "main",
             "index": 0
           }
@@ -310,14 +726,14 @@
       "main": [
         [
           {
-            "node": "1. Workflow Config (Watchlist)",
+            "node": "1. Workflow Config (Watchlist & Thresholds)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "1. Workflow Config (Watchlist)": {
+    "1. Workflow Config (Watchlist & Thresholds)": {
       "main": [
         [
           {
@@ -332,7 +748,7 @@
       "main": [
         [
           {
-            "node": "3. Deduplicate & Format XBRL Cards",
+            "node": "3. Deduplicate & Compute XBRL Ratios",
             "type": "main",
             "index": 0
           }
@@ -346,22 +762,22 @@
         ]
       ]
     },
-    "3. Deduplicate & Format XBRL Cards": {
+    "3. Deduplicate & Compute XBRL Ratios": {
       "main": [
         [
           {
-            "node": "4. New SEC Filing Found?",
+            "node": "4. New SEC Filings Found?",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "4. New SEC Filing Found?": {
+    "4. New SEC Filings Found?": {
       "main": [
         [
           {
-            "node": "5. Form 4 Insider or 8-K Event?",
+            "node": "5. Route by Filing Type",
             "type": "main",
             "index": 0
           }
@@ -375,29 +791,141 @@
         ]
       ]
     },
-    "5. Form 4 Insider or 8-K Event?": {
+    "5. Route by Filing Type": {
       "main": [
         [
           {
-            "node": "6a. Send Urgent Filing Alert (Slack)",
+            "node": "6a. Fetch Form 4 XML Filing",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "6b. Archive Filing to Google Sheets",
+            "node": "6b. Fetch 8-K Filing Excerpt",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "6c. Score Balance-Sheet & Financial Health",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "6a. Send Urgent Filing Alert (Slack)": {
+    "6a. Fetch Form 4 XML Filing": {
       "main": [
         [
           {
-            "node": "6b. Archive Filing to Google Sheets",
+            "node": "7a. Parse Insider Name, Role & Trade Value",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7a. Parse Insider Name, Role & Trade Value": {
+      "main": [
+        [
+          {
+            "node": "8. Merge Enriched Filings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6b. Fetch 8-K Filing Excerpt": {
+      "main": [
+        [
+          {
+            "node": "7b. Extract 8-K Item Codes & Event Risk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7b. Extract 8-K Item Codes & Event Risk": {
+      "main": [
+        [
+          {
+            "node": "8. Merge Enriched Filings",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "6c. Score Balance-Sheet & Financial Health": {
+      "main": [
+        [
+          {
+            "node": "8. Merge Enriched Filings",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "8. Merge Enriched Filings": {
+      "main": [
+        [
+          {
+            "node": "9a. Normalize Archive Row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "9b. High-Priority Alert? (Score >= Threshold)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9a. Normalize Archive Row": {
+      "main": [
+        [
+          {
+            "node": "10a. Upsert Filing to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9b. High-Priority Alert? (Score >= Threshold)": {
+      "main": [
+        [
+          {
+            "node": "10b. Send Urgent Filing Alert (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "10c. Build Executive Watchlist Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10c. Build Executive Watchlist Digest": {
+      "main": [
+        [
+          {
+            "node": "11a. Post Research Digest (Slack)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "11b. Send Executive Digest (Gmail)",
             "type": "main",
             "index": 0
           }
