@@ -3,82 +3,98 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Real-Time SEC EDGAR Filings, Form 4 Insider Parser & XBRL Financial Monitor\n**What this template automates:**\n1. Polls official US SEC EDGAR filings (`10-K`, `10-Q`, `8-K`, `Form 4`) + audited XBRL financials via `vesper26/sec-edgar-filings-mcp-server`.\n2. Deduplicates accession numbers across runs and computes live financial ratios (**Net Margin %**, **Operating Margin %**, **R&D Intensity %**, **Debt-to-Assets %**).\n3. **3-way branch enrichment:**\n   - **Form 4:** Fetches official SEC XML to parse insider name, title, Buy/Sell code, shares, and USD trade value.\n   - **8-K:** Fetches filing text to detect material SEC Item codes (`1.01`, `2.02`, `4.02`, `5.02`, etc.) and extract an executive excerpt.\n   - **10-K / 10-Q:** Scores balance-sheet strength, cash coverage, and R&D investment flags.\n4. Archives **every** normalized filing to Google Sheets in parallel while routing **High-Priority alerts (Score >= threshold)** immediately to Slack and bundling routine filings into a **Slack + Gmail Executive Digest**.\n\n**2-Minute Setup:**\n1. Create an **HTTP Header Auth** credential (`Name`: `Authorization`, `Value`: `Bearer <YOUR_APIFY_API_TOKEN>`) on node `2`.\n2. Edit `1. Workflow Config` with your ticker watchlist, SEC `User-Agent` contact email, Slack channels, and digest email.\n3. Connect **Slack**, **Google Sheets** (`SecFilings` tab), and **Gmail** credentials.",
-        "height": 460,
-        "width": 560,
-        "color": 4
-      },
-      "id": "s3-01-setup",
-      "name": "Sticky Note - Setup & Overview",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        40,
-        -280
-      ]
-    },
-    {
-      "parameters": {
-        "content": "### Stage 1: SEC EDGAR Poll, Deduplication & XBRL Ratios\nQueries `vesper26/sec-edgar-filings-mcp-server` for your ticker watchlist, alerts an admin channel on API errors, deduplicates seen `accessionNumber`s via workflow static data, and calculates audited XBRL margins & leverage ratios.",
-        "height": 180,
-        "width": 740,
-        "color": 5
-      },
-      "id": "s3-02-stage1",
-      "name": "Sticky Note - Stage 1",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        640,
-        -120
-      ]
-    },
-    {
-      "parameters": {
-        "content": "### Stage 2: 3-Way Filing Classification & Live SEC Document Enrichment\nRoutes each new filing by type: fetches & parses **Form 4 XML** (insider role + USD trade value), extracts **8-K Item codes & risk flags**, or generates a **10-K/10-Q balance-sheet scorecard**, then merges all enriched filings into one stream.",
-        "height": 180,
-        "width": 1000,
-        "color": 6
-      },
-      "id": "s3-03-stage2",
-      "name": "Sticky Note - Stage 2",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        1420,
-        -120
-      ]
-    },
-    {
-      "parameters": {
-        "content": "### Stage 3A: System-of-Record Archive (Google Sheets)\nRuns in parallel so every new filing is normalized to a clean schema and upserted to Google Sheets (`SecFilings` tab) keyed by `accessionNumber`.",
-        "height": 160,
-        "width": 580,
+        "content": "## SEC EDGAR Insider Trades, 8-K Risk & XBRL Monitor\n\n**Who this is for:** Equity analysts, portfolio managers, and research teams tracking public-company disclosures without manual EDGAR polling.\n\n### How it works\n1. **Poll & Dedup:** Queries `vesper26/sec-edgar-filings-mcp-server` every 6 hours, skips seen `accessionNumber`s, and computes audited XBRL margins & leverage.\n2. **3-Way Enrichment:** Branches by filing type to parse **Form 4 XML** (insider role + USD trade value), **8-K** Item risk codes, or **10-K/10-Q** balance-sheet flags.\n3. **Archive & Alert:** Upserts every filing to **Google Sheets**, fires instant **Slack** alerts for high-materiality events, and rolls routine filings into a **Slack + Gmail** digest.\n\n### Setup Checklist (2 Minutes)\n- **Apify:** Add an **HTTP Header Auth** credential (`Authorization: Bearer <TOKEN>`) on node `2`.\n- **Config:** Update tickers, channels, email, and SEC `User-Agent` in node `1`.\n- **Outputs:** Connect **Slack**, **Google Sheets** (`SecFilings` tab), and **Gmail**.",
+        "height": 704,
+        "width": 448,
         "color": 7
       },
-      "id": "s3-04-stage3a",
-      "name": "Sticky Note - Stage 3A Archive",
+      "id": "s3-01-overview",
+      "name": "Sticky Note - Overview & Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2480,
-        -120
+        -480,
+        0
       ]
     },
     {
       "parameters": {
-        "content": "### Stage 3B: Materiality Triage -> Instant Slack Alert vs. Executive Digest\nFilings scoring `>= minUrgencyScore` (large insider buys/sells, major 8-K events, balance-sheet warnings) trigger an immediate Slack alert. Routine filings roll up into a single formatted Slack + Gmail executive research digest.",
-        "height": 160,
-        "width": 940,
-        "color": 3
+        "content": "### 1. Trigger & Watchlist Config\nRuns every 6 hours (or manually) and loads tickers, form filters, urgency threshold, and destinations.",
+        "height": 544,
+        "width": 480,
+        "color": 4
       },
-      "id": "s3-05-stage3b",
-      "name": "Sticky Note - Stage 3B Delivery",
+      "id": "s3-02-zone1",
+      "name": "Sticky Note - Stage 1 Trigger & Config",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2480,
-        360
+        16,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. SEC EDGAR Poll, Deduplication & XBRL Ratios\nFetches filings via Apify, alerts Slack on fetch errors, suppresses seen accession numbers, and computes audited XBRL ratios.",
+        "height": 608,
+        "width": 752,
+        "color": 5
+      },
+      "id": "s3-03-zone2",
+      "name": "Sticky Note - Stage 2 Poll & Ratios",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        544,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. 3-Way Filing Enrichment (Form 4 XML · 8-K Risk · 10-K/10-Q Scorecard)\nRoutes each filing by type, parses live SEC XML/HTML for insider trades or 8-K Item codes, scores materiality (0-100), and merges results.",
+        "height": 736,
+        "width": 1056,
+        "color": 6
+      },
+      "id": "s3-04-zone3",
+      "name": "Sticky Note - Stage 3 Enrichment",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        -16
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4A. Google Sheets Archive (All Filings)\nNormalizes every filing to 14 columns and upserts to the SecFilings tab by accessionNumber.",
+        "height": 336,
+        "width": 512,
+        "color": 4
+      },
+      "id": "s3-05-zone4a",
+      "name": "Sticky Note - Stage 4A Archive",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2448,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4B. Priority Triage -> Urgent Slack Alert or Executive Digest\nFilings scoring >= threshold trigger an immediate Slack alert; routine disclosures roll up into a Slack + HTML Gmail digest.",
+        "height": 624,
+        "width": 800,
+        "color": 3
+      },
+      "id": "s3-06-zone4b",
+      "name": "Sticky Note - Stage 4B Delivery",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2448,
+        368
       ]
     },
     {
@@ -97,8 +113,8 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        100,
-        260
+        64,
+        176
       ]
     },
     {
@@ -108,8 +124,8 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        100,
-        440
+        64,
+        384
       ]
     },
     {
@@ -173,9 +189,11 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        360,
-        340
-      ]
+        320,
+        272
+      ],
+      "notes": "Edit tickersCsv, formsFilterCsv, minUrgencyScore (0-100), Slack channels, digestRecipientEmail, and a valid SEC User-Agent contact email before activating.",
+      "notesInFlow": false
     },
     {
       "parameters": {
@@ -195,10 +213,12 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        660,
-        340
+        608,
+        272
       ],
-      "onError": "continueErrorOutput"
+      "onError": "continueErrorOutput",
+      "notes": "Requires an HTTP Header Auth credential: Name = Authorization, Value = Bearer <YOUR_APIFY_API_TOKEN>.",
+      "notesInFlow": false
     },
     {
       "parameters": {
@@ -216,8 +236,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        940,
-        580
+        864,
+        448
       ]
     },
     {
@@ -229,8 +249,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        940,
-        260
+        864,
+        208
       ]
     },
     {
@@ -262,8 +282,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1200,
-        260
+        1120,
+        208
       ]
     },
     {
@@ -273,8 +293,8 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        1200,
-        520
+        1120,
+        448
       ]
     },
     {
@@ -341,8 +361,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1460,
-        260
+        1408,
+        320
       ]
     },
     {
@@ -377,10 +397,12 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1720,
-        100
+        1680,
+        144
       ],
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "notes": "Fetches official SEC EDGAR XML using your configured User-Agent header (required by SEC Fair Access policy).",
+      "notesInFlow": false
     },
     {
       "parameters": {
@@ -392,8 +414,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
-        100
+        1952,
+        144
       ]
     },
     {
@@ -428,10 +450,12 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1720,
-        280
+        1680,
+        336
       ],
-      "onError": "continueRegularOutput"
+      "onError": "continueRegularOutput",
+      "notes": "Fetches official SEC EDGAR 8-K HTML to detect material Item codes (1.01, 1.05, 2.02, 4.02, 5.02) and extract an executive excerpt.",
+      "notesInFlow": false
     },
     {
       "parameters": {
@@ -443,8 +467,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
-        280
+        1952,
+        336
       ]
     },
     {
@@ -457,8 +481,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1850,
-        460
+        1808,
+        528
       ]
     },
     {
@@ -471,8 +495,8 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3,
       "position": [
-        2240,
-        280
+        2224,
+        336
       ]
     },
     {
@@ -572,8 +596,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2540,
-        120
+        2512,
+        112
       ]
     },
     {
@@ -602,9 +626,11 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2820,
-        120
-      ]
+        2784,
+        112
+      ],
+      "notes": "Replace REPLACE_WITH_GOOGLE_SHEET_ID with your spreadsheet ID containing a SecFilings tab.",
+      "notesInFlow": false
     },
     {
       "parameters": {
@@ -635,8 +661,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2540,
-        620
+        2512,
+        576
       ]
     },
     {
@@ -655,8 +681,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        2820,
-        560
+        2784,
+        496
       ]
     },
     {
@@ -668,8 +694,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2820,
-        780
+        2784,
+        704
       ]
     },
     {
@@ -688,8 +714,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        3120,
-        680
+        3072,
+        608
       ]
     },
     {
@@ -705,8 +731,8 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        3120,
-        880
+        3072,
+        800
       ]
     }
   ],
